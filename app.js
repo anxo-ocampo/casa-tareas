@@ -16,8 +16,7 @@ const state = {
   grouped: localStorageGet('grouped') !== 'false',
   error: '',
   channel: null,
-  loginMsg: '',
-  loginEmail: ''
+  loginMsg: ''
 };
 
 // ---------- utilidades ----------
@@ -232,51 +231,33 @@ function taskHTML(t, showTag) {
 }
 
 function renderLogin() {
-  const sent = !!state.loginEmail;
   app.innerHTML = `
     <div class="login">
       <img src="icon.svg" alt="" width="64" height="64">
       <h1>Tareas de casa</h1>
-      <p>${sent ? `Te hemos enviado un correo a <strong>${esc(state.loginEmail)}</strong>.` : 'Entra con tu email y te enviaremos un acceso.'}</p>
-      ${sent ? `
-      <form id="codeForm">
-        <label for="code">Escribe el código del correo (o abre su enlace en este dispositivo)</label>
-        <input id="code" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10">
-        <button class="btn primary" type="submit">Entrar</button>
-        <button class="btn ghost" type="button" id="otherEmail">Usar otro email</button>
-      </form>` : `
+      <p>Solo tendrás que entrar una vez en cada dispositivo.</p>
       <form id="loginForm">
         <label for="email">Email</label>
         <input id="email" type="email" required autocomplete="email" inputmode="email">
-        <button class="btn primary" type="submit">Enviarme el acceso</button>
-      </form>`}
+        <label for="password">Contraseña</label>
+        <input id="password" type="password" required autocomplete="current-password">
+        <button class="btn primary" type="submit">Entrar</button>
+      </form>
       <p class="msg" role="status">${esc(state.loginMsg)}</p>
     </div>`;
-
-  if (!sent) {
-    document.getElementById('loginForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const email = document.getElementById('email').value.trim().toLowerCase();
-      const { error } = await sb.auth.signInWithOtp({
-        email,
-        options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: false }
-      });
-      if (error) state.loginMsg = 'No se pudo enviar: ' + error.message;
-      else { state.loginEmail = email; state.loginMsg = ''; }
-      renderLogin();
-    });
-    return;
-  }
-
-  document.getElementById('otherEmail').addEventListener('click', () => {
-    state.loginEmail = ''; state.loginMsg = ''; renderLogin();
-  });
-  document.getElementById('codeForm').addEventListener('submit', async (e) => {
+  document.getElementById('loginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const token = document.getElementById('code').value.trim();
-    const { error } = await sb.auth.verifyOtp({ email: state.loginEmail, token, type: 'email' });
-    if (error) { state.loginMsg = 'Código no válido o caducado: ' + error.message; renderLogin(); }
-    else { state.loginEmail = ''; state.loginMsg = ''; }
+    const email = document.getElementById('email').value.trim().toLowerCase();
+    const password = document.getElementById('password').value;
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) {
+      state.loginMsg = error.message === 'Invalid login credentials'
+        ? 'Email o contraseña incorrectos.'
+        : 'No se pudo entrar: ' + error.message;
+      renderLogin();
+    } else {
+      state.loginMsg = '';
+    }
   });
 }
 
