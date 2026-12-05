@@ -1,0 +1,70 @@
+-- ============================================================
+--  Tareas de casa — esquema Supabase
+--  Pégalo entero en Supabase → SQL Editor → New query → Run
+--  ANTES: cambia los dos emails del final por los vuestros.
+-- ============================================================
+
+-- Miembros autorizados de la casa (lista blanca)
+create table if not exists public.members (
+  email  text primary key check (email = lower(email)),
+  person text not null check (person in ('anxo', 'mar'))
+);
+
+-- Tareas
+create table if not exists public.tasks (
+  id         uuid primary key default gen_random_uuid(),
+  title      text not null check (char_length(title) between 1 and 200),
+  section    text not null check (section in ('familia', 'casas', 'cole', 'papeleo')),
+  tag        text not null,
+  urgent     boolean not null default false,
+  due        date,
+  assignee   text not null default 'ambos' check (assignee in ('anxo', 'mar', 'ambos')),
+  done       boolean not null default false,
+  done_at    timestamptz,
+  done_by    text check (done_by in ('anxo', 'mar')),
+  created_at timestamptz not null default now(),
+  created_by text default lower(auth.jwt() ->> 'email')
+);
+
+create index if not exists tasks_open_idx on public.tasks (done, due);
+
+-- ¿El usuario conectado está en la lista blanca?
+create or replace function public.is_member()
+returns boolean
+language sql stable security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.members
+    where email = lower(auth.jwt() ->> 'email')
+  );
+$$;
+
+-- Seguridad a nivel de fila: solo los miembros ven y tocan datos
+alter table public.members enable row level security;
+alter table public.tasks   enable row level security;
+
+drop policy if exists "members: leer" on public.members;
+create policy "members: leer" on public.members
+  for select to authenticated using (public.is_member());
+
+drop policy if exists "tasks: todo para miembros" on public.tasks;
+create policy "tasks: todo para miembros" on public.tasks
+  for all to authenticated
+  using (public.is_member())
+  with check (public.is_member());
+
+-- Tiempo real: los cambios de uno aparecen al momento en el móvil del otro
+do $$
+begin
+  alter publication supabase_realtime add table public.tasks;
+exception when duplicate_object then null;
+end $$;
+
+-- ============================================================
+--  CAMBIA ESTOS EMAILS (en minúsculas)
+-- ============================================================
+insert into public.members (email, person) values
+  ('tu-email@ejemplo.com',      'anxo'),
+  ('email-de-mar@ejemplo.com',  'mar')
+on conflict (email) do update set person = excluded.person;
