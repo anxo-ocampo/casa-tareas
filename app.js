@@ -223,6 +223,7 @@ function taskHTML(t, showTag) {
         <div class="meta">
           ${t.urgent && !t.done ? '<span class="pill urgent">Urgente</span>' : ''}
           ${showTag ? `<span class="pill" style="background:${soft};color:${ink}">${esc(t.tag)}</span>` : ''}
+          ${t.in_calendar ? '<span class="cal" title="En Google Calendar" aria-label="En Google Calendar"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></span>' : ''}
           ${due ? `<span class="due ${isOverdue(t) ? 'late' : ''}">${esc(due)}</span>` : ''}
           <span class="who" style="background:${p.bg};color:${p.fg}">${esc(p.name)}</span>
         </div>
@@ -288,6 +289,14 @@ function openForm(t) {
         </select></label>
       </div>
       <label class="checkline"><input type="checkbox" name="urgent" ${t?.urgent ? 'checked' : ''}> Urgente</label>
+      <div class="row cal-row">
+        <label class="checkline"><input type="checkbox" name="in_calendar" ${t?.in_calendar ? 'checked' : ''}> Publicar en Google Calendar</label>
+        <label>Duración<select name="duration_min">
+          ${[[15, '15 min'], [30, '30 min'], [60, '1 h'], [90, '1 h 30'], [120, '2 h'], [180, '3 h'], [240, '4 h'], [480, '8 h']]
+            .map(([v, l]) => `<option value="${v}" ${(t?.duration_min || 60) === v ? 'selected' : ''}>${l}</option>`).join('')}
+        </select></label>
+      </div>
+      <p class="hint">Sin hora se publica como evento de todo el día. Necesita fecha.</p>
       <p class="form-error" role="alert"></p>
       <div class="actions">
         ${isNew ? '' : '<button type="button" class="btn danger" data-act="delete">Borrar</button>'}
@@ -328,10 +337,13 @@ function openForm(t) {
       due: el.due.value || null,
       due_time: el.due_time.value || null,
       place: el.place.value.trim() || null,
+      in_calendar: el.in_calendar.checked,
+      duration_min: Number(el.duration_min.value),
       assignee: el.assignee.value,
       urgent: el.urgent.checked
     };
     if (!row.title) { errBox.textContent = 'Escribe la tarea.'; el.title.focus(); return; }
+    if (row.in_calendar && !row.due) { errBox.textContent = 'Para publicarla en el calendario, ponle una fecha.'; el.due.focus(); return; }
     const { error } = isNew
       ? await sb.from('tasks').insert(row)
       : await sb.from('tasks').update(row).eq('id', t.id);

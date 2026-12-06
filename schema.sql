@@ -20,6 +20,8 @@ create table if not exists public.tasks (
   due        date,
   due_time   time,
   place      text check (place is null or char_length(place) <= 200),
+  in_calendar  boolean not null default false,
+  duration_min integer not null default 60 check (duration_min between 5 and 1440),
   assignee   text not null default 'ambos' check (assignee in ('anxo', 'mar', 'ambos')),
   done       boolean not null default false,
   done_at    timestamptz,
@@ -61,6 +63,15 @@ grant usage on schema public to authenticated;
 grant select on public.members to authenticated;
 grant select, insert, update, delete on public.tasks to authenticated;
 grant execute on function public.is_member() to authenticated;
+
+-- Token secreto del feed de Google Calendar (solo lo lee el servidor)
+create table if not exists public.calendar_feed (
+  token text primary key default replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '')
+);
+alter table public.calendar_feed enable row level security;
+insert into public.calendar_feed select where not exists (select 1 from public.calendar_feed);
+grant usage on schema public to service_role;
+grant select on public.calendar_feed, public.tasks to service_role;
 
 -- Tiempo real: los cambios de uno aparecen al momento en el móvil del otro
 do $$

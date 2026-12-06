@@ -50,6 +50,14 @@ Abre la URL. En iPhone: Safari → Compartir → **Añadir a pantalla de inicio*
 - Toca el círculo para marcar una tarea como hecha. Queda registrado quién la hizo y se oculta a los 7 días.
 - Toca el título de una tarea para editarla o borrarla.
 
+## Google Calendar
+
+Marca **Publicar en Google Calendar** en una tarea (necesita fecha; si no tiene hora se publica como evento de todo el día) y elige la duración.
+
+Las tareas marcadas se publican en un calendario al que os suscribís una sola vez cada uno:
+Google Calendar (en el ordenador) → **Otros calendarios → + → Desde URL** → pega la URL del feed (`.../functions/v1/calendar?token=...`).
+Google lo actualiza solo, normalmente cada pocas horas. La URL es privada: no la compartas.
+
 ## Personalizar
 
 - **Nueva etiqueta** (por ejemplo, otra casa): añádela en `SECTIONS` y en `TAG_COLORS` dentro de `config.js`. No hace falta tocar la base de datos.
