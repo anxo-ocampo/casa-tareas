@@ -152,6 +152,21 @@ h1 { margin: 4px 0 0; font-size: 34px; font-weight: 800; letter-spacing: -0.01em
 .place:hover { text-decoration: underline; }
 .done-by { font-size: 12px; font-weight: 600; color: var(--muted); }
 
+/* Desplegable de hechas */
+.group-empty { margin: 0; font-size: 13px; font-weight: 700; color: var(--muted); }
+.done-box { margin-top: 4px; }
+.done-box > summary {
+  cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 6px;
+  min-height: 36px; font-size: 13px; font-weight: 800; color: var(--muted);
+}
+.done-box > summary::-webkit-details-marker { display: none; }
+.done-box > summary::before { content: '▸'; font-size: 11px; transition: transform .15s; }
+.done-box[open] > summary::before { transform: rotate(90deg); }
+.done-count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--primary-soft); font-size: 11px; display: inline-flex; align-items: center; justify-content: center; }
+.done-box .cards { margin-top: 6px; }
+.done-actions { display: flex; justify-content: flex-end; margin-top: 10px; }
+.btn.small { height: 36px; padding: 0 14px; font-size: 13px; }
+
 /* Botón flotante (solo móvil) */
 .fab {
   display: none; position: fixed; right: 20px; bottom: calc(20px + env(safe-area-inset-bottom));
@@ -314,3 +329,10 @@ body.theme-sobrio {
 .theme-sobrio .chip { background: #fff; color: #292524; border-color: #d6d3d1; box-shadow: none; }
 .theme-sobrio .chip.on { background: #111827; color: #fff; border-color: #111827; box-shadow: none; }
 .place svg { flex: none; }
+
+.theme-sobrio .group-empty { padding: 12px 16px; font-weight: 500; }
+.theme-sobrio .done-box { margin: 0; border-top: 1px solid #f0efed; }
+.theme-sobrio .done-box > summary { padding: 0 16px; font-weight: 600; }
+.theme-sobrio .done-box .cards { margin-top: 0; }
+.theme-sobrio .done-actions { padding: 8px 16px 12px; }
+.theme-sobrio .btn.danger { color: #b91c1c; border-color: #fecaca; background: #fff; }

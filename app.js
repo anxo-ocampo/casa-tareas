@@ -14,6 +14,7 @@ const state = {
   tasks: [],
   tab: localStorageGet('tab') || 'hoy',
   tag: '',
+  openDone: new Set(),
   theme: localStorageGet('theme') || 'sobrio',
   grouped: localStorageGet('grouped') !== 'false',
   error: '',
@@ -224,6 +225,33 @@ function tabsHTML() {
     </div>`;
 }
 
+function groupBody(g, showTag) {
+  const open = g.items.filter((t) => !t.done);
+  const done = g.items.filter((t) => t.done);
+  const key = `${state.tab}|${state.tag}|${g.name}`;
+  return `
+    ${open.length ? `<div class="cards">${open.map((t) => taskHTML(t, showTag)).join('')}</div>` : '<p class="group-empty">Todo hecho.</p>'}
+    ${done.length ? `
+      <details class="done-box" data-key="${esc(key)}" ${state.openDone.has(key) ? 'open' : ''}>
+        <summary>Hechas <span class="done-count">${done.length}</span></summary>
+        <div class="cards">${done.map((t) => taskHTML(t, showTag)).join('')}</div>
+        <div class="done-actions">
+          <button class="btn danger small" data-action="clear-done" data-ids="${done.map((t) => t.id).join(',')}">Eliminar hechas (${done.length})</button>
+        </div>
+      </details>` : ''}`;
+}
+
+async function clearDone(ids) {
+  if (!ids.length) return;
+  const msg = ids.length === 1 ? '¿Eliminar la tarea hecha? No se puede deshacer.' : `¿Eliminar las ${ids.length} tareas hechas? No se puede deshacer.`;
+  if (!confirm(msg)) return;
+  state.tasks = state.tasks.filter((t) => !ids.includes(t.id));
+  render();
+  const { error } = await sb.from('tasks').delete().in('id', ids).eq('done', true);
+  if (error) state.error = 'No se pudieron eliminar: ' + error.message;
+  await loadTasks();
+}
+
 function render() {
   applyTheme();
   if (!state.session) return renderLogin();
@@ -282,7 +310,7 @@ function render() {
                 <span class="pill big" style="background:${g.color[0]};color:${g.color[1]}"><span class="dot" style="background:${g.color[1]}"></span>${esc(g.name)}</span>
                 <span class="muted">${plural(pending(g.items), 'pendiente', 'pendientes')}</span>
               </div>
-              <div class="cards">${g.items.map((t) => taskHTML(t, showTag)).join('')}</div>
+              ${groupBody(g, showTag)}
             </section>`).join('') : `<p class="empty">Nada pendiente aquí.</p>`}
         </main>
       </div>
@@ -450,6 +478,7 @@ app.addEventListener('click', (e) => {
   if (!b) return;
   const { action, id, tab } = b.dataset;
   if (action === 'tab') { state.tab = tab; state.tag = ''; localStorageSet('tab', tab); render(); }
+  else if (action === 'clear-done') clearDone((b.dataset.ids || '').split(',').filter(Boolean));
   else if (action === 'tag') { state.tag = b.dataset.tag || ''; render(); }
   else if (action === 'theme') { state.theme = state.theme === 'sobrio' ? 'color' : 'sobrio'; localStorageSet('theme', state.theme); render(); }
   else if (action === 'group') { state.grouped = !state.grouped; localStorageSet('grouped', String(state.grouped)); render(); }
@@ -460,4 +489,9 @@ app.addEventListener('click', (e) => {
 });
 
 dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+app.addEventListener('toggle', (e) => {
+  const box = e.target;
+  if (!box.matches?.('details.done-box')) return;
+  if (box.open) state.openDone.add(box.dataset.key); else state.openDone.delete(box.dataset.key);
+}, true);
 // El primer render lo dispara onAuthStateChange (evento INITIAL_SESSION).
