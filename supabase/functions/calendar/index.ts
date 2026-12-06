@@ -61,6 +61,11 @@ Deno.serve(async (req) => {
     lines.push(fold('SUMMARY:' + esc(title)));
     lines.push(fold('DESCRIPTION:' + esc(`${t.tag} · Se encarga: ${NAMES[t.assignee] ?? t.assignee}`)));
     if (t.place) lines.push(fold('LOCATION:' + esc(t.place)));
+    // Alarma: 30 min antes si tiene hora; 9:00 del día anterior si es de todo el día
+    if (!t.done) {
+      lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', fold('DESCRIPTION:' + esc(t.title)),
+        t.due_time ? 'TRIGGER:-PT30M' : 'TRIGGER:-PT15H', 'END:VALARM');
+    }
     lines.push('END:VEVENT');
   }
   lines.push('END:VCALENDAR');
