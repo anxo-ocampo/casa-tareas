@@ -18,6 +18,8 @@ create table if not exists public.tasks (
   tag        text not null,
   urgent     boolean not null default false,
   due        date,
+  due_time   time,
+  place      text check (place is null or char_length(place) <= 200),
   assignee   text not null default 'ambos' check (assignee in ('anxo', 'mar', 'ambos')),
   done       boolean not null default false,
   done_at    timestamptz,
@@ -53,6 +55,12 @@ create policy "tasks: todo para miembros" on public.tasks
   for all to authenticated
   using (public.is_member())
   with check (public.is_member());
+
+-- Permisos para usuarios conectados (en proyectos nuevos no siempre se dan solos)
+grant usage on schema public to authenticated;
+grant select on public.members to authenticated;
+grant select, insert, update, delete on public.tasks to authenticated;
+grant execute on function public.is_member() to authenticated;
 
 -- Tiempo real: los cambios de uno aparecen al momento en el móvil del otro
 do $$

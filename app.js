@@ -65,7 +65,7 @@ function sortTasks(xs) {
     const ha = isHot(a), hb = isHot(b);
     if (ha !== hb) return ha ? -1 : 1;
     if (a.urgent !== b.urgent) return a.urgent ? -1 : 1;
-    return (a.due || '9999').localeCompare(b.due || '9999') || a.created_at.localeCompare(b.created_at);
+    return (a.due || '9999').localeCompare(b.due || '9999') || (a.due_time || '99').localeCompare(b.due_time || '99') || a.created_at.localeCompare(b.created_at);
   });
 }
 
@@ -209,7 +209,8 @@ function render() {
 function taskHTML(t, showTag) {
   const p = PEOPLE[t.assignee] || PEOPLE.ambos;
   const [soft, ink] = tagColor(t.tag);
-  const due = dueLabel(t);
+  const due = [dueLabel(t), t.due_time ? t.due_time.slice(0, 5) : ''].filter(Boolean).join(' · ');
+  const mapUrl = t.place ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(t.place) : '';
   const doneBy = t.done && t.done_by && PEOPLE[t.done_by] ? PEOPLE[t.done_by].name : '';
   return `
     <article class="task ${t.done ? 'is-done' : ''}">
@@ -225,6 +226,7 @@ function taskHTML(t, showTag) {
           ${due ? `<span class="due ${isOverdue(t) ? 'late' : ''}">${esc(due)}</span>` : ''}
           <span class="who" style="background:${p.bg};color:${p.fg}">${esc(p.name)}</span>
         </div>
+        ${t.place ? `<a class="place" href="${mapUrl}" target="_blank" rel="noopener"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>${esc(t.place)}</a>` : ''}
         ${doneBy ? `<div class="done-by">Hecha por ${esc(doneBy)}</div>` : ''}
       </div>
     </article>`;
@@ -277,6 +279,10 @@ function openForm(t) {
       </div>
       <div class="row">
         <label>Fecha<input type="date" name="due" value="${t?.due || ''}"></label>
+        <label>Hora<input type="time" name="due_time" value="${t?.due_time ? t.due_time.slice(0, 5) : ''}"></label>
+      </div>
+      <label>Lugar<input name="place" maxlength="200" value="${esc(t?.place || '')}" autocomplete="off" placeholder="Opcional"></label>
+      <div class="row">
         <label>Se encarga<select name="assignee">
           ${Object.entries(PEOPLE).map(([k, p]) => `<option value="${k}" ${(t?.assignee || 'ambos') === k ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
         </select></label>
@@ -320,6 +326,8 @@ function openForm(t) {
       section: el.section.value,
       tag: el.tag.value,
       due: el.due.value || null,
+      due_time: el.due_time.value || null,
+      place: el.place.value.trim() || null,
       assignee: el.assignee.value,
       urgent: el.urgent.checked
     };

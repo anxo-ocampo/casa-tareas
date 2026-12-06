@@ -1,6 +1,6 @@
 # Casa · Tareas
 
-To-Do familiar compartido. Web estática (HTML + JS, sin compilación) en **GitHub Pages** y datos en **Supabase** (gratis): inicio de sesión por email, sincronización en tiempo real entre los dos y seguridad por lista blanca.
+To-Do familiar compartido. Web estática (HTML + JS, sin compilación) en **GitHub Pages** y datos en **Supabase** (gratis): inicio de sesión con email y contraseña (una vez por dispositivo), sincronización en tiempo real entre los dos y seguridad por lista blanca.
 
 ## Archivos
 
@@ -19,12 +19,11 @@ To-Do familiar compartido. Web estática (HTML + JS, sin compilación) en **GitH
 2. **SQL Editor → New query**. Pega `schema.sql`, **cambia los dos emails del final** por los vuestros (en minúsculas) y pulsa **Run**.
 3. **Authentication → Sign In / Providers**:
    - Email: activado.
-   - **Desactiva "Allow new users to sign up"**. Así solo entra quien tú invites.
-4. **Authentication → URL Configuration** (se rellena después del paso 2 de GitHub, cuando ya tengas la URL):
+   - **Desactiva "Allow new users to sign up"**. Así solo entra quien tú crees.
+4. **Authentication → URL Configuration**:
    - Site URL: `https://TU-USUARIO.github.io/casa-tareas/`
-   - Redirect URLs: esa misma URL y `http://localhost:8000/`
-5. **Authentication → Users → Add user → Send invitation**: invita tu email y el de Mar.
-6. *(Recomendado)* **Authentication → Emails → Magic Link**: añade al texto la línea `Código: {{ .Token }}`. Así podéis entrar escribiendo el código, cosa útil en el móvil cuando la app está instalada en la pantalla de inicio.
+5. **Authentication → Users → Add user → Create new user**: crea tu usuario y el de Mar, cada uno con su email (el mismo que pusiste en `schema.sql`) y una contraseña, y marca **Auto Confirm User**. No hace falta enviar ningún correo.
+6. Si ya habías invitado antes a algún usuario, bórralo y vuelve a crearlo con contraseña. No se pierde nada: las tareas y la lista blanca están en otras tablas.
 7. **Project Settings → API**: copia la **Project URL** y la clave **anon public** (o **publishable**) en `config.js`.
 
 > Esas dos claves son públicas por diseño. Lo que protege los datos es la política de `schema.sql`: solo los emails de la tabla `members` pueden leer o escribir.
@@ -36,7 +35,7 @@ To-Do familiar compartido. Web estática (HTML + JS, sin compilación) en **GitH
 3. **Settings → Pages → Build and deployment**:
    - Source: **Deploy from a branch**
    - Branch: `main` / `(root)` → **Save**
-4. En uno o dos minutos la web estará en `https://TU-USUARIO.github.io/casa-tareas/`. Vuelve al paso 4 de Supabase y pon esa URL.
+4. En uno o dos minutos la web estará en `https://TU-USUARIO.github.io/casa-tareas/`.
 
 ## 3. En el móvil
 
