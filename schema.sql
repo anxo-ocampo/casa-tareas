@@ -87,3 +87,22 @@ insert into public.members (email, person) values
   ('tu-email@ejemplo.com',      'anxo'),
   ('email-de-mar@ejemplo.com',  'mar')
 on conflict (email) do update set person = excluded.person;
+
+-- ============================================================
+--  Resúmenes semanales (pestaña "Resumen")
+--  Los escribe una tarea programada de Claude (viernes por la tarde);
+--  la web solo los lee.
+-- ============================================================
+create table if not exists public.resumenes (
+  id             uuid primary key default gen_random_uuid(),
+  created_at     timestamptz not null default now(),
+  periodo_inicio date,
+  periodo_fin    date,
+  contenido      text not null check (char_length(contenido) between 1 and 20000)
+);
+create index if not exists resumenes_created_idx on public.resumenes (created_at desc);
+alter table public.resumenes enable row level security;
+drop policy if exists "resumenes: leer" on public.resumenes;
+create policy "resumenes: leer" on public.resumenes
+  for select to authenticated using (public.is_member());
+grant select on public.resumenes to authenticated;

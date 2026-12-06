@@ -6,12 +6,13 @@ const app = document.getElementById('app');
 const dlg = document.getElementById('taskDialog');
 
 const SECTION = Object.fromEntries(SECTIONS.map((s) => [s.id, s]));
-const TABS = [{ id: 'hoy', name: 'Hoy y urgentes' }, ...SECTIONS.map((s) => ({ id: s.id, name: s.name })), { id: 'todo', name: 'Todo' }];
+const TABS = [{ id: 'resumen', name: 'Resumen' }, { id: 'hoy', name: 'Hoy y urgentes' }, ...SECTIONS.map((s) => ({ id: s.id, name: s.name })), { id: 'todo', name: 'Todo' }];
 
 const state = {
   session: null,
   me: null,
   tasks: [],
+  resumen: null,
   tab: localStorageGet('tab') || 'hoy',
   tag: '',
   openDone: new Set(),
@@ -74,17 +75,27 @@ function longDate() {
 function tasksInTab(id) {
   if (id === 'hoy') return state.tasks.filter((t) => isHotish(t) && (!t.done || doneToday(t)));
   if (id === 'todo') return state.tasks;
+  if (id === 'resumen') return [];
   return state.tasks.filter((t) => t.section === id);
+}
+
+// Orden: vencidas (la más antigua arriba) → hoy (por hora) → con fecha (la más cercana arriba)
+// → sin fecha (urgentes primero, luego la más antigua). Las hechas, al final.
+function rankOf(t) {
+  if (!t.due) return 3;
+  const d = today();
+  return t.due < d ? 0 : t.due === d ? 1 : 2;
 }
 
 function sortTasks(xs) {
   return [...xs].sort((a, b) => {
     if (a.done !== b.done) return a.done ? 1 : -1;
     if (a.done) return (b.done_at || '').localeCompare(a.done_at || '');
-    const ha = isHot(a), hb = isHot(b);
-    if (ha !== hb) return ha ? -1 : 1;
-    if (a.urgent !== b.urgent) return a.urgent ? -1 : 1;
-    return (a.due || '9999').localeCompare(b.due || '9999') || (a.due_time || '99').localeCompare(b.due_time || '99') || a.created_at.localeCompare(b.created_at);
+    const ra = rankOf(a), rb = rankOf(b);
+    if (ra !== rb) return ra - rb;
+    const urg = (a.urgent === b.urgent) ? 0 : (a.urgent ? -1 : 1);
+    if (ra === 3) return urg || a.created_at.localeCompare(b.created_at);
+    return a.due.localeCompare(b.due) || urg || (a.due_time || '99').localeCompare(b.due_time || '99') || a.created_at.localeCompare(b.created_at);
   });
 }
 
@@ -114,6 +125,17 @@ async function loadTasks() {
   render();
 }
 
+async function loadResumen() {
+  const { data, error } = await sb
+    .from('resumenes')
+    .select('created_at, periodo_inicio, periodo_fin, contenido')
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  state.resumen = error ? null : data;
+  if (state.tab === 'resumen') render();
+}
+
 async function toggleDone(id) {
   const t = state.tasks.find((x) => x.id === id);
   if (!t) return;
@@ -136,6 +158,7 @@ async function start() {
   }
   state.me = member.person;
   await loadTasks();
+  loadResumen();
   if (!state.channel) {
     state.channel = sb
       .channel('tasks-changes')
@@ -159,7 +182,7 @@ sb.auth.onAuthStateChange((_event, session) => {
 });
 
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && state.me) loadTasks();
+  if (document.visibilityState === 'visible' && state.me) { loadTasks(); loadResumen(); }
 });
 
 // ---------- vistas ----------
@@ -190,7 +213,7 @@ function sidebarHTML() {
           const tags = on ? subTags(t.id) : [];
           return `
             <button class="side-item ${t.id === 'hoy' ? 'hot' : ''} ${on && !state.tag ? 'on' : ''}" data-action="tab" data-tab="${t.id}" aria-pressed="${on && !state.tag}" aria-expanded="${on}">
-              <span class="side-label">${esc(t.name)}</span><span class="side-count">${pending(tasksInTab(t.id))}</span>
+              <span class="side-label">${esc(t.name)}</span>${t.id === 'resumen' ? '' : `<span class="side-count">${pending(tasksInTab(t.id))}</span>`}
             </button>
             ${tags.length ? `<div class="side-sub">${tags.map((tag) => {
               const tOn = state.tag === tag;
@@ -211,7 +234,7 @@ function tabsHTML() {
         ${TABS.map((t) => {
           const on = t.id === state.tab;
           return `<button class="tab ${t.id === 'hoy' ? 'hot' : ''} ${on ? 'on' : ''}" data-action="tab" data-tab="${t.id}" aria-pressed="${on}">
-            ${esc(t.name)}<span class="badge">${pending(tasksInTab(t.id))}</span></button>`;
+            ${esc(t.name)}${t.id === 'resumen' ? '' : `<span class="badge">${pending(tasksInTab(t.id))}</span>`}</button>`;
         }).join('')}
       </nav>
       ${tags.length ? `<nav class="subtabs" aria-label="Filtrar por etiqueta">
@@ -252,6 +275,83 @@ async function clearDone(ids) {
   await loadTasks();
 }
 
+// ---------- resumen (dashboard) ----------
+const addDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return isoDay(d); };
+
+function dayHeading(iso) {
+  if (iso === today()) return 'Hoy';
+  if (iso === tomorrow()) return 'Mañana';
+  const [y, m, d] = iso.split('-').map(Number);
+  const s = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'short' }).format(new Date(y, m - 1, d));
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+// Texto simple: "## Título", "- punto" y párrafos. Todo escapado.
+function noteHTML(txt) {
+  let out = '', inList = false;
+  for (const raw of String(txt || '').split('\n')) {
+    const line = raw.trim();
+    const li = /^[-*•]\s+/.test(line);
+    if (inList && !li) { out += '</ul>'; inList = false; }
+    if (!line) continue;
+    if (li) { if (!inList) { out += '<ul>'; inList = true; } out += `<li>${esc(line.replace(/^[-*•]\s+/, ''))}</li>`; }
+    else if (line.startsWith('#')) out += `<h3>${esc(line.replace(/^#+\s*/, ''))}</h3>`;
+    else out += `<p>${esc(line)}</p>`;
+  }
+  return out + (inList ? '</ul>' : '');
+}
+
+function dashboardHTML() {
+  const d = today(), in7 = addDays(7);
+  const open = state.tasks.filter((t) => !t.done);
+  const overdue = sortTasks(open.filter(isOverdue));
+  const week = sortTasks(open.filter((t) => t.due && t.due >= d && t.due <= in7));
+  const oldCut = new Date(Date.now() - 30 * 864e5).toISOString();
+  const stale = sortTasks(open.filter((t) => !t.due && t.created_at < oldCut));
+  const load = ['anxo', 'mar', 'ambos'].map((p) => ({ p, n: [...overdue, ...week].filter((t) => t.assignee === p).length }));
+  const maxLoad = Math.max(1, ...load.map((x) => x.n));
+  const days = [...new Set(week.map((t) => t.due))];
+  const r = state.resumen;
+  const fecha = r ? new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(r.created_at)) : '';
+
+  return `
+    ${state.error ? `<p class="error" role="alert">${esc(state.error)}</p>` : ''}
+    <main class="dash">
+      <section class="dash-card dash-note">
+        <div class="dash-head"><h2>Nota de Claude</h2>${r ? `<span class="muted">${esc(fecha)}</span>` : ''}</div>
+        ${r ? `<div class="note">${noteHTML(r.contenido)}</div>` : '<p class="muted">El primer resumen llegará el viernes por la tarde.</p>'}
+      </section>
+
+      <section class="dash-card dash-week">
+        <div class="dash-head"><h2>Próximos 7 días</h2><span class="muted">${plural(week.length, 'tarea', 'tareas')}</span></div>
+        ${days.length ? days.map((day) => `
+          <h3 class="dash-day">${esc(dayHeading(day))}</h3>
+          <div class="cards">${week.filter((t) => t.due === day).map((t) => taskHTML(t, true)).join('')}</div>`).join('')
+        : '<p class="muted">Nada con fecha esta semana.</p>'}
+      </section>
+
+      <section class="dash-card">
+        <div class="dash-head"><h2>Vencidas</h2><span class="muted">${overdue.length}</span></div>
+        ${overdue.length ? `<div class="cards">${overdue.map((t) => taskHTML(t, true)).join('')}</div>` : '<p class="muted">Ninguna. Bien.</p>'}
+      </section>
+
+      <section class="dash-card">
+        <div class="dash-head"><h2>Carga por persona</h2><span class="muted">vencidas + 7 días</span></div>
+        ${load.map(({ p, n }) => `
+          <div class="load-row">
+            <span class="who" style="background:${PEOPLE[p].bg};color:${PEOPLE[p].fg}">${esc(PEOPLE[p].name)}</span>
+            <div class="load-track"><div class="load-fill" style="width:${Math.round((n * 100) / maxLoad)}%;background:${PEOPLE[p].fg}"></div></div>
+            <strong>${n}</strong>
+          </div>`).join('')}
+      </section>
+
+      <section class="dash-card">
+        <div class="dash-head"><h2>Sin fecha desde hace más de 30 días</h2><span class="muted">${stale.length}</span></div>
+        ${stale.length ? `<div class="cards">${stale.map((t) => taskHTML(t, true)).join('')}</div>` : '<p class="muted">Nada olvidado.</p>'}
+      </section>
+    </main>`;
+}
+
 function render() {
   applyTheme();
   if (!state.session) return renderLogin();
@@ -271,6 +371,7 @@ function render() {
   const title = state.tag ? `${tabName} · ${state.tag}` : tabName;
   const hot = pending(tasksInTab('hoy'));
   const sobrio = state.theme === 'sobrio';
+  const isDash = state.tab === 'resumen';
 
   app.innerHTML = `
     <div class="layout">
@@ -292,7 +393,7 @@ function render() {
 
         ${tabsHTML()}
 
-        <section class="bar">
+        ${isDash ? dashboardHTML() : `<section class="bar">
           <div class="progress">
             <div class="progress-label">${esc(title)} · ${doneN} de ${list.length} hechas</div>
             <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
@@ -312,7 +413,7 @@ function render() {
               </div>
               ${groupBody(g, showTag)}
             </section>`).join('') : `<p class="empty">Nada pendiente aquí.</p>`}
-        </main>
+        </main>`}
       </div>
     </div>
 

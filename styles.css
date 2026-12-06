@@ -336,3 +336,22 @@ body.theme-sobrio {
 .theme-sobrio .done-box .cards { margin-top: 0; }
 .theme-sobrio .done-actions { padding: 8px 16px 12px; }
 .theme-sobrio .btn.danger { color: #b91c1c; border-color: #fecaca; background: #fff; }
+
+/* Resumen (dashboard) */
+.dash { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.dash-card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.dash-note, .dash-week { grid-column: 1 / -1; }
+.dash-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.dash-card h2 { margin: 0; font-size: 18px; font-weight: 700; }
+.dash-day { margin: 6px 0 0; font-size: 14px; font-weight: 700; color: var(--muted); }
+.note { font-size: 15px; line-height: 1.55; max-width: 75ch; }
+.note h3 { margin: 12px 0 4px; font-size: 15px; }
+.note p { margin: 4px 0; }
+.note ul { margin: 4px 0; padding-left: 1.2em; }
+.load-row { display: grid; grid-template-columns: 90px minmax(0, 1fr) 28px; align-items: center; gap: 10px; }
+.load-row .who { justify-self: start; }
+.load-row strong { text-align: right; }
+.load-track { height: 10px; border-radius: 5px; background: var(--primary-soft); overflow: hidden; }
+.load-fill { height: 10px; border-radius: 5px; }
+.dash-card .task { box-shadow: none; border: 1px solid var(--line); }
+@media (max-width: 760px) { .dash { grid-template-columns: minmax(0, 1fr); } }
