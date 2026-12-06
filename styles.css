@@ -27,10 +27,26 @@ button { cursor: pointer; }
   max-width: 1360px;
   margin: 0 auto;
   padding: 32px 40px 120px;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
 }
+.content { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.sidebar { display: none; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 4px; flex: none; }
+.pill.big .dot { display: none; }
+.stats { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
+.stat-hot { color: #b91c1c; }
+.top-right { flex-wrap: wrap; }
+
+/* Submenú de etiquetas */
+.tabs-wrap { display: flex; flex-direction: column; gap: 10px; }
+.subtabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  height: 36px; padding: 0 12px; border-radius: 18px; border: 2px solid transparent;
+  background: var(--soft, #e0e7ff); color: var(--ink, #3730a3); font-size: 13px; font-weight: 800;
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+}
+.chip-count { font-size: 11px; opacity: .8; }
+.chip.on { border-color: var(--ink, #3730a3); box-shadow: inset 0 0 0 1px var(--ink, #3730a3); }
+.chip[data-tag=""] { --soft: #fff; --ink: #3730a3; }
 .loading, .empty { color: var(--muted); font-weight: 700; padding: 40px 0; text-align: center; }
 
 /* Cabecera */
@@ -126,7 +142,7 @@ h1 { margin: 4px 0 0; font-size: 34px; font-weight: 800; letter-spacing: -0.01em
 .due { font-size: 12px; font-weight: 700; color: var(--muted); }
 .due.late { color: #b91c1c; }
 .who { margin-left: auto; font-size: 12px; font-weight: 800; padding: 3px 8px; border-radius: 10px; }
-.cal { display: inline-flex; color: #4338ca; }
+.cal { display: inline-flex; vertical-align: -2px; margin-right: 4px; color: #4338ca; }
 .form .cal-row { align-items: flex-end; }
 .hint { margin: -6px 0 0; font-size: 12px; font-weight: 600; color: var(--muted); }
 .place {
@@ -178,6 +194,9 @@ dialog::backdrop { background: rgba(30, 27, 75, 0.35); }
 
 /* Móvil */
 @media (max-width: 700px) {
+  .subtabs { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px; padding: 0 16px 4px; scrollbar-width: none; }
+  .subtabs::-webkit-scrollbar { display: none; }
+  .chip { flex: none; }
   #app { padding: 20px 16px 110px; gap: 14px; }
   h1 { font-size: 26px; }
   .desktop-only { display: none; }
@@ -192,3 +211,106 @@ dialog::backdrop { background: rgba(30, 27, 75, 0.35); }
   .form .row { flex-direction: column; }
   dialog { margin: auto auto 0; width: 100%; max-width: 100%; border-radius: 20px 20px 0 0; }
 }
+
+
+/* =========================================================
+   ASPECTO SOBRIO (principal)
+   ========================================================= */
+body.theme-sobrio {
+  --bg: #f7f7f5; --ink: #111827; --muted: #57534e; --primary: #111827; --primary-soft: #e7e5e4; --line: #d6d3d1;
+  --hot: #b91c1c; --hot-ink: #b91c1c; --hot-soft: #fee2e2; --hot-line: #fecaca;
+  font-family: Inter, system-ui, sans-serif;
+}
+.theme-sobrio #app { max-width: none; padding: 0; }
+.theme-sobrio .layout { display: flex; min-height: 100vh; }
+.theme-sobrio .content { flex: 1; max-width: 1120px; padding: 32px 48px 120px; gap: 18px; }
+.theme-sobrio h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+.theme-sobrio .date { font-size: 13px; font-weight: 500; }
+
+/* Barra lateral con submenú */
+.theme-sobrio .sidebar {
+  display: flex; flex-direction: column; gap: 24px; flex: none; width: 260px;
+  background: #fbfbfa; border-right: 1px solid #e7e5e4; padding: 24px 12px;
+  position: sticky; top: 0; height: 100vh; overflow-y: auto;
+}
+.theme-sobrio .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; }
+.theme-sobrio .brand img { border-radius: 8px; }
+.theme-sobrio .brand-name { font-weight: 600; font-size: 15px; }
+.theme-sobrio .brand-sub { font-size: 12px; color: var(--muted); }
+.theme-sobrio .side-nav { display: flex; flex-direction: column; gap: 2px; }
+.side-item, .side-subitem {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 10px;
+  border: none; border-radius: 6px; background: transparent; text-align: left; font-size: 14px; font-weight: 500; color: #292524;
+}
+.side-item:hover, .side-subitem:hover { background: #f0efed; }
+.side-item.on, .side-subitem.on { background: #e7e5e4; font-weight: 600; color: #111827; }
+.side-item.hot .side-label { color: #b91c1c; font-weight: 600; }
+.side-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-count { font-size: 12px; color: var(--muted); }
+.side-sub { display: flex; flex-direction: column; gap: 1px; margin: 2px 0 6px 12px; padding-left: 8px; border-left: 1px solid #e7e5e4; }
+.side-subitem { min-height: 36px; font-size: 13px; }
+
+/* En escritorio, el menú va en la barra lateral */
+.theme-sobrio .tabs-wrap { display: none; }
+
+/* Botones */
+.theme-sobrio .btn { height: 38px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line); font-size: 13px; font-weight: 500; }
+.theme-sobrio .btn.primary { background: #111827; border-color: #111827; color: #fff; }
+.theme-sobrio .btn.ghost { color: #292524; }
+.theme-sobrio .btn.toggle { height: 34px; color: #292524; }
+.theme-sobrio .btn.toggle.on { background: #111827; border-color: #111827; color: #fff; }
+.theme-sobrio .avatar { width: 32px; height: 32px; border-radius: 16px; font-size: 13px; }
+
+/* Barra de agrupar: sin progreso (ya están las cifras arriba) */
+.theme-sobrio .bar { background: transparent; padding: 0; border-radius: 0; }
+.theme-sobrio .progress { display: none; }
+
+/* Grupos como listas */
+.theme-sobrio .groups { flex-direction: column; gap: 16px; }
+.theme-sobrio .group { flex: none; width: 100%; gap: 0; background: #fff; border: 1px solid #e7e5e4; border-radius: 10px; overflow: hidden; }
+.theme-sobrio .group-head { padding: 10px 16px; border-bottom: 1px solid #f0efed; }
+.theme-sobrio .pill.big { background: transparent !important; color: #111827 !important; padding: 0; font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; }
+.theme-sobrio .pill.big .dot { display: inline-block; }
+.theme-sobrio .muted { font-size: 12px; font-weight: 500; }
+.theme-sobrio .cards { display: block; }
+.theme-sobrio .task { border-radius: 0; box-shadow: none; padding: 6px 16px 6px 8px; align-items: center; border-bottom: 1px solid #f5f5f4; }
+.theme-sobrio .task:last-child { border-bottom: none; }
+.theme-sobrio .task-body { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.theme-sobrio .task-title { flex: 1 1 240px; font-size: 14px; font-weight: 500; }
+.theme-sobrio .meta { gap: 8px; }
+.theme-sobrio .check { margin: 0; width: 40px; height: 40px; }
+.theme-sobrio .check > span { width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid #a8a29e; }
+.theme-sobrio .check[aria-pressed="true"] > span { background: #16a34a; border-color: #16a34a; }
+.theme-sobrio .pill { font-size: 12px; font-weight: 500; border-radius: 4px; }
+.theme-sobrio .pill.urgent { background: #fee2e2; color: #b91c1c; font-weight: 600; }
+.theme-sobrio .due { font-weight: 500; }
+.theme-sobrio .who { margin-left: 0; font-size: 11px; font-weight: 600; border-radius: 12px; }
+.theme-sobrio .place { flex-basis: 100%; font-weight: 500; color: #1d4ed8; font-size: 12px; }
+.theme-sobrio .done-by { flex-basis: 100%; font-weight: 500; }
+.theme-sobrio .cal { color: #57534e; }
+
+/* Formulario y login */
+.theme-sobrio dialog, .theme-sobrio .login { border-radius: 12px; }
+.theme-sobrio .form input, .theme-sobrio .form select, .theme-sobrio .login input { border-width: 1px; border-radius: 8px; }
+.theme-sobrio .form h2 { font-weight: 700; }
+.theme-sobrio .form label, .theme-sobrio .login label { font-weight: 600; }
+.theme-sobrio .fab { background: #111827; box-shadow: 0 6px 16px rgba(17, 24, 39, 0.3); }
+
+/* Pestañas y submenú en móvil (aspecto sobrio) */
+.theme-sobrio .tab { height: 36px; border-width: 1px; border-radius: 8px; font-size: 13px; font-weight: 600; color: #292524; }
+.theme-sobrio .tab .badge { background: #f0efed; }
+.theme-sobrio .tab.on { background: #111827; border-color: #111827; color: #fff; }
+.theme-sobrio .tab.hot { color: #b91c1c; border-color: #fecaca; }
+.theme-sobrio .tab.hot.on { background: #b91c1c; border-color: #b91c1c; color: #fff; }
+.theme-sobrio .chip { height: 32px; border-radius: 8px; border-width: 1px; font-weight: 600; }
+
+@media (max-width: 900px) {
+  .theme-sobrio .sidebar { display: none; }
+  .theme-sobrio .tabs-wrap { display: flex; }
+  .theme-sobrio .content { padding: 20px 16px 110px; }
+}
+
+.theme-sobrio .tab.on .badge { background: rgba(255, 255, 255, 0.2); }
+.theme-sobrio .chip { background: #fff; color: #292524; border-color: #d6d3d1; box-shadow: none; }
+.theme-sobrio .chip.on { background: #111827; color: #fff; border-color: #111827; box-shadow: none; }
+.place svg { flex: none; }

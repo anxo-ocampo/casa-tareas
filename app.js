@@ -13,6 +13,8 @@ const state = {
   me: null,
   tasks: [],
   tab: localStorageGet('tab') || 'hoy',
+  tag: '',
+  theme: localStorageGet('theme') || 'sobrio',
   grouped: localStorageGet('grouped') !== 'false',
   error: '',
   channel: null,
@@ -36,6 +38,7 @@ const isHot = (t) => !t.done && isHotish(t);
 const doneToday = (t) => t.done && t.done_at && isoDay(new Date(t.done_at)) === today();
 const tagColor = (tag) => TAG_COLORS[tag] || ['#f1f5f9', '#334155'];
 const pending = (xs) => xs.filter((t) => !t.done).length;
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 function dueLabel(t) {
   if (!t.due) return '';
@@ -44,6 +47,21 @@ function dueLabel(t) {
   const [, m, d] = t.due.split('-').map(Number);
   const txt = `${d} ${MONTHS[m - 1]}`;
   return isOverdue(t) ? `Vencida · ${txt}` : txt;
+}
+
+function fmtDuration(min) {
+  const h = Math.floor(min / 60), m = min % 60;
+  if (!h) return `${m} min`;
+  return m ? `${h} h ${m}` : `${h} h`;
+}
+
+function timeLabel(t) {
+  if (!t.due_time) return '';
+  const [hh, mm] = t.due_time.split(':').map(Number);
+  const dur = t.duration_min || 60;
+  const endMin = hh * 60 + mm + dur;
+  const end = `${pad(Math.floor(endMin / 60) % 24)}:${pad(endMin % 60)}`;
+  return `${pad(hh)}:${pad(mm)}–${end} (${fmtDuration(dur)})`;
 }
 
 function longDate() {
@@ -144,72 +162,143 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ---------- vistas ----------
+function applyTheme() {
+  document.body.classList.toggle('theme-sobrio', state.theme === 'sobrio');
+  document.body.classList.toggle('theme-color', state.theme !== 'sobrio');
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', state.theme === 'sobrio' ? '#111827' : '#4f46e5');
+}
+
+function subTags(tabId) {
+  const sec = SECTION[tabId];
+  if (!sec) return [];
+  const extra = [...new Set(state.tasks.filter((t) => t.section === tabId && !sec.tags.includes(t.tag)).map((t) => t.tag))];
+  return [...sec.tags, ...extra];
+}
+
+function sidebarHTML() {
+  return `
+    <aside class="sidebar" aria-label="Secciones">
+      <div class="brand">
+        <img src="icon.svg" alt="" width="32" height="32">
+        <div><div class="brand-name">Casa</div><div class="brand-sub">Compartido · Anxo y Mar</div></div>
+      </div>
+      <nav class="side-nav">
+        ${TABS.map((t) => {
+          const on = t.id === state.tab;
+          const tags = on ? subTags(t.id) : [];
+          return `
+            <button class="side-item ${t.id === 'hoy' ? 'hot' : ''} ${on && !state.tag ? 'on' : ''}" data-action="tab" data-tab="${t.id}" aria-pressed="${on && !state.tag}" aria-expanded="${on}">
+              <span class="side-label">${esc(t.name)}</span><span class="side-count">${pending(tasksInTab(t.id))}</span>
+            </button>
+            ${tags.length ? `<div class="side-sub">${tags.map((tag) => {
+              const tOn = state.tag === tag;
+              return `<button class="side-subitem ${tOn ? 'on' : ''}" data-action="tag" data-tag="${esc(tag)}" aria-pressed="${tOn}">
+                <span class="dot" style="background:${tagColor(tag)[1]}"></span><span class="side-label">${esc(tag)}</span><span class="side-count">${pending(tasksInTab(t.id).filter((x) => x.tag === tag))}</span>
+              </button>`;
+            }).join('')}</div>` : ''}`;
+        }).join('')}
+      </nav>
+    </aside>`;
+}
+
+function tabsHTML() {
+  const tags = subTags(state.tab);
+  return `
+    <div class="tabs-wrap">
+      <nav class="tabs" aria-label="Secciones">
+        ${TABS.map((t) => {
+          const on = t.id === state.tab;
+          return `<button class="tab ${t.id === 'hoy' ? 'hot' : ''} ${on ? 'on' : ''}" data-action="tab" data-tab="${t.id}" aria-pressed="${on}">
+            ${esc(t.name)}<span class="badge">${pending(tasksInTab(t.id))}</span></button>`;
+        }).join('')}
+      </nav>
+      ${tags.length ? `<nav class="subtabs" aria-label="Filtrar por etiqueta">
+        <button class="chip ${!state.tag ? 'on' : ''}" data-action="tag" data-tag="" aria-pressed="${!state.tag}">Todas</button>
+        ${tags.map((tag) => {
+          const on = state.tag === tag;
+          const [soft, ink] = tagColor(tag);
+          return `<button class="chip ${on ? 'on' : ''}" data-action="tag" data-tag="${esc(tag)}" aria-pressed="${on}" style="--soft:${soft};--ink:${ink}">${esc(tag)}<span class="chip-count">${pending(tasksInTab(state.tab).filter((x) => x.tag === tag))}</span></button>`;
+        }).join('')}
+      </nav>` : ''}
+    </div>`;
+}
+
 function render() {
+  applyTheme();
   if (!state.session) return renderLogin();
   if (!state.me) { app.innerHTML = '<p class="loading">Cargando…</p>'; return; }
 
-  const list = sortTasks(tasksInTab(state.tab));
-  const groups = buildGroups(state.tab, list).filter((g) => g.items.length);
+  let list = sortTasks(tasksInTab(state.tab));
+  if (state.tag) list = list.filter((t) => t.tag === state.tag);
   const byTag = !!SECTION[state.tab];
-  const showTag = !(state.grouped && byTag);
+  const groups = state.tag
+    ? [{ name: state.tag, color: tagColor(state.tag), items: list }]
+    : buildGroups(state.tab, list).filter((g) => g.items.length);
+  const showTag = !state.tag && !(state.grouped && byTag);
   const doneN = list.length - pending(list);
   const pct = list.length ? Math.round((doneN * 100) / list.length) : 0;
   const me = PEOPLE[state.me];
   const tabName = TABS.find((t) => t.id === state.tab).name;
+  const title = state.tag ? `${tabName} · ${state.tag}` : tabName;
+  const hot = pending(tasksInTab('hoy'));
+  const sobrio = state.theme === 'sobrio';
 
   app.innerHTML = `
-    <header class="top">
-      <div>
-        <p class="date">${esc(longDate())}</p>
-        <h1>¿Qué toca hoy en casa?</h1>
-      </div>
-      <div class="top-right">
-        <span class="avatar" title="${esc(me.name)}" style="background:${me.bg};color:${me.fg}">${esc(me.initial)}</span>
-        <button class="btn primary desktop-only" data-action="new">+ Añadir tarea</button>
-        <button class="btn ghost" data-action="logout">Salir</button>
-      </div>
-    </header>
-
-    <nav class="tabs" aria-label="Secciones">
-      ${TABS.map((t) => {
-        const on = t.id === state.tab;
-        return `<button class="tab ${t.id === 'hoy' ? 'hot' : ''} ${on ? 'on' : ''}" data-action="tab" data-tab="${t.id}" aria-pressed="${on}">
-          ${esc(t.name)}<span class="badge">${pending(tasksInTab(t.id))}</span></button>`;
-      }).join('')}
-    </nav>
-
-    <section class="bar">
-      <div class="progress">
-        <div class="progress-label">${esc(tabName)} · ${doneN} de ${list.length} hechas</div>
-        <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
-      </div>
-      <button class="btn toggle ${state.grouped ? 'on' : ''}" data-action="group" aria-pressed="${state.grouped}">
-        ${byTag ? 'Agrupar por etiqueta' : 'Agrupar por sección'}
-      </button>
-    </section>
-
-    ${state.error ? `<p class="error" role="alert">${esc(state.error)}</p>` : ''}
-
-    <main class="groups">
-      ${groups.length ? groups.map((g) => `
-        <section class="group">
-          <div class="group-head">
-            <span class="pill big" style="background:${g.color[0]};color:${g.color[1]}">${esc(g.name)}</span>
-            <span class="muted">${pending(g.items)} pendientes</span>
+    <div class="layout">
+      ${sidebarHTML()}
+      <div class="content">
+        <header class="top">
+          <div>
+            <p class="date">${esc(longDate())}</p>
+            <h1>${sobrio ? esc(title) : '¿Qué toca hoy en casa?'}</h1>
+            ${sobrio ? `<p class="stats"><strong class="stat-hot">${hot} hoy y urgentes</strong> · ${pending(list)} pendientes · ${doneN} hechas</p>` : ''}
           </div>
-          <div class="cards">${g.items.map((t) => taskHTML(t, showTag)).join('')}</div>
-        </section>`).join('') : `<p class="empty">Nada pendiente aquí.</p>`}
-    </main>
+          <div class="top-right">
+            <button class="btn ghost theme-btn" data-action="theme">${sobrio ? 'Aspecto colorido' : 'Aspecto sobrio'}</button>
+            <span class="avatar" title="${esc(me.name)}" style="background:${me.bg};color:${me.fg}">${esc(me.initial)}</span>
+            <button class="btn primary desktop-only" data-action="new">+ Nueva tarea</button>
+            <button class="btn ghost" data-action="logout">Salir</button>
+          </div>
+        </header>
+
+        ${tabsHTML()}
+
+        <section class="bar">
+          <div class="progress">
+            <div class="progress-label">${esc(title)} · ${doneN} de ${list.length} hechas</div>
+            <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+          </div>
+          ${state.tag ? '' : `<button class="btn toggle ${state.grouped ? 'on' : ''}" data-action="group" aria-pressed="${state.grouped}">
+            ${byTag ? 'Agrupar por etiqueta' : 'Agrupar por sección'}</button>`}
+        </section>
+
+        ${state.error ? `<p class="error" role="alert">${esc(state.error)}</p>` : ''}
+
+        <main class="groups">
+          ${groups.length ? groups.map((g) => `
+            <section class="group">
+              <div class="group-head">
+                <span class="pill big" style="background:${g.color[0]};color:${g.color[1]}"><span class="dot" style="background:${g.color[1]}"></span>${esc(g.name)}</span>
+                <span class="muted">${plural(pending(g.items), 'pendiente', 'pendientes')}</span>
+              </div>
+              <div class="cards">${g.items.map((t) => taskHTML(t, showTag)).join('')}</div>
+            </section>`).join('') : `<p class="empty">Nada pendiente aquí.</p>`}
+        </main>
+      </div>
+    </div>
 
     <button class="fab" data-action="new" aria-label="Nueva tarea">
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
     </button>`;
 }
 
+const CAL_ICON = '<span class="cal" title="En Google Calendar" aria-label="En Google Calendar"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></span>';
+
 function taskHTML(t, showTag) {
   const p = PEOPLE[t.assignee] || PEOPLE.ambos;
   const [soft, ink] = tagColor(t.tag);
-  const due = [dueLabel(t), t.due_time ? t.due_time.slice(0, 5) : ''].filter(Boolean).join(' · ');
+  const due = [dueLabel(t), timeLabel(t)].filter(Boolean).join(' · ');
   const mapUrl = t.place ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(t.place) : '';
   const doneBy = t.done && t.done_by && PEOPLE[t.done_by] ? PEOPLE[t.done_by].name : '';
   return `
@@ -223,8 +312,7 @@ function taskHTML(t, showTag) {
         <div class="meta">
           ${t.urgent && !t.done ? '<span class="pill urgent">Urgente</span>' : ''}
           ${showTag ? `<span class="pill" style="background:${soft};color:${ink}">${esc(t.tag)}</span>` : ''}
-          ${t.in_calendar ? '<span class="cal" title="En Google Calendar" aria-label="En Google Calendar"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></span>' : ''}
-          ${due ? `<span class="due ${isOverdue(t) ? 'late' : ''}">${esc(due)}</span>` : ''}
+          ${due ? `<span class="due ${isOverdue(t) ? 'late' : ''}">${t.in_calendar ? CAL_ICON : ''}${esc(due)}</span>` : ''}
           <span class="who" style="background:${p.bg};color:${p.fg}">${esc(p.name)}</span>
         </div>
         ${t.place ? `<a class="place" href="${mapUrl}" target="_blank" rel="noopener"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>${esc(t.place)}</a>` : ''}
@@ -234,6 +322,7 @@ function taskHTML(t, showTag) {
 }
 
 function renderLogin() {
+  applyTheme();
   app.innerHTML = `
     <div class="login">
       <img src="icon.svg" alt="" width="64" height="64">
@@ -315,7 +404,7 @@ function openForm(t) {
     if (selected && !tags.includes(selected)) tags.push(selected);
     el.tag.innerHTML = tags.map((tag) => `<option ${tag === selected ? 'selected' : ''}>${esc(tag)}</option>`).join('');
   };
-  fillTags(t?.tag);
+  fillTags(t?.tag || (state.tag && el.section.value === state.tab ? state.tag : undefined));
   el.section.addEventListener('change', () => fillTags());
 
   f.addEventListener('click', async (e) => {
@@ -360,7 +449,9 @@ app.addEventListener('click', (e) => {
   const b = e.target.closest('[data-action]');
   if (!b) return;
   const { action, id, tab } = b.dataset;
-  if (action === 'tab') { state.tab = tab; localStorageSet('tab', tab); render(); }
+  if (action === 'tab') { state.tab = tab; state.tag = ''; localStorageSet('tab', tab); render(); }
+  else if (action === 'tag') { state.tag = b.dataset.tag || ''; render(); }
+  else if (action === 'theme') { state.theme = state.theme === 'sobrio' ? 'color' : 'sobrio'; localStorageSet('theme', state.theme); render(); }
   else if (action === 'group') { state.grouped = !state.grouped; localStorageSet('grouped', String(state.grouped)); render(); }
   else if (action === 'toggle') toggleDone(id);
   else if (action === 'edit') openForm(state.tasks.find((t) => t.id === id));
