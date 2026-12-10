@@ -106,3 +106,46 @@ drop policy if exists "resumenes: leer" on public.resumenes;
 create policy "resumenes: leer" on public.resumenes
   for select to authenticated using (public.is_member());
 grant select on public.resumenes to authenticated;
+
+-- ============================================================
+--  Curso IA (página curso.html): contenido, progreso y audios
+--  Todo privado: solo miembros. En GitHub solo está la página vacía.
+-- ============================================================
+create table if not exists public.curso (
+  id int primary key default 1 check (id = 1),
+  data jsonb not null,
+  updated_at timestamptz not null default now()
+);
+alter table public.curso enable row level security;
+drop policy if exists "curso: leer" on public.curso;
+create policy "curso: leer" on public.curso for select to authenticated using (public.is_member());
+grant select on public.curso to authenticated;
+
+create table if not exists public.curso_progreso (
+  person text not null check (person in ('anxo','mar')),
+  jornada int not null check (jornada between 1 and 50),
+  hecha boolean not null default false,
+  posicion real not null default 0,
+  updated_at timestamptz not null default now(),
+  primary key (person, jornada)
+);
+alter table public.curso_progreso enable row level security;
+drop policy if exists "curso_progreso: miembros" on public.curso_progreso;
+create policy "curso_progreso: miembros" on public.curso_progreso for all to authenticated
+  using (public.is_member()) with check (public.is_member());
+grant select, insert, update on public.curso_progreso to authenticated;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('curso-audio', 'curso-audio', false, 52428800,
+        array['audio/mpeg','audio/mp4','audio/x-m4a','audio/m4a','audio/aac','audio/wav','audio/x-wav'])
+on conflict (id) do update set public = false;
+drop policy if exists "curso-audio: leer" on storage.objects;
+create policy "curso-audio: leer" on storage.objects for select to authenticated
+  using (bucket_id = 'curso-audio' and public.is_member());
+drop policy if exists "curso-audio: subir" on storage.objects;
+create policy "curso-audio: subir" on storage.objects for insert to authenticated
+  with check (bucket_id = 'curso-audio' and public.is_member());
+drop policy if exists "curso-audio: reemplazar" on storage.objects;
+create policy "curso-audio: reemplazar" on storage.objects for update to authenticated
+  using (bucket_id = 'curso-audio' and public.is_member())
+  with check (bucket_id = 'curso-audio' and public.is_member());

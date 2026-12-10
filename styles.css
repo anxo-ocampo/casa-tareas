@@ -355,3 +355,6 @@ body.theme-sobrio {
 .load-fill { height: 10px; border-radius: 5px; }
 .dash-card .task { box-shadow: none; border: 1px solid var(--line); }
 @media (max-width: 760px) { .dash { grid-template-columns: minmax(0, 1fr); } }
+
+/* Enlace al Curso IA */
+a.side-item, a.tab { text-decoration: none; color: inherit; display: flex; align-items: center; }

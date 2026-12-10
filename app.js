@@ -222,6 +222,7 @@ function sidebarHTML() {
               </button>`;
             }).join('')}</div>` : ''}`;
         }).join('')}
+        <a class="side-item" href="curso.html"><span class="side-label">Curso IA</span></a>
       </nav>
     </aside>`;
 }
@@ -236,6 +237,7 @@ function tabsHTML() {
           return `<button class="tab ${t.id === 'hoy' ? 'hot' : ''} ${on ? 'on' : ''}" data-action="tab" data-tab="${t.id}" aria-pressed="${on}">
             ${esc(t.name)}${t.id === 'resumen' ? '' : `<span class="badge">${pending(tasksInTab(t.id))}</span>`}</button>`;
         }).join('')}
+        <a class="tab" href="curso.html">Curso IA</a>
       </nav>
       ${tags.length ? `<nav class="subtabs" aria-label="Filtrar por etiqueta">
         <button class="chip ${!state.tag ? 'on' : ''}" data-action="tag" data-tag="" aria-pressed="${!state.tag}">Todas</button>
