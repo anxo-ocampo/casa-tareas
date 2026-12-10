@@ -41,7 +41,7 @@ async function boot() {
   if (!member) { await sb.auth.signOut(); return showLogin('Este email no está autorizado.'); }
   st.me = member.person;
   const { data: row, error } = await sb.from('curso').select('data').eq('id', 1).maybeSingle();
-  if (error || !row) { $('gate').innerHTML = '<p>No se pudo cargar el curso.</p>'; return; }
+  if (error || !row) throw new Error(error?.message || 'No hay contenido del curso en la base de datos.');
   st.data = row.data;
   await Promise.all([loadProgress(), loadAudio()]);
   $('gate').hidden = true;
@@ -196,4 +196,11 @@ document.addEventListener('click', async (e) => {
   }
 });
 
-boot();
+function fail(err) {
+  console.error(err);
+  $('course').hidden = true;
+  $('gate').hidden = false;
+  $('gate').innerHTML = `<div><h2>No se pudo cargar el curso</h2><p>${esc(err?.message || err)}</p><p><button onclick="location.reload()">Reintentar</button> <a href="./">Volver a Tareas</a></p></div>`;
+}
+window.addEventListener('unhandledrejection', (e) => fail(e.reason));
+boot().catch(fail);
